@@ -13,6 +13,12 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -38,6 +44,13 @@ import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 
 import org.json.JSONObject;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+import java.util.concurrent.TimeUnit;
 
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -80,6 +93,15 @@ public class LocationService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
     private BroadcastReceiver screenRx;
+
+    // Bildirim bağlantısı (SOS, bölge, uyarılar)
+    private static final String CH_ALERTS = "uyarilar", CH_SOS = "acil", CH_NUDGE = "durtme";
+    private OkHttpClient http;
+    private WebSocket ws;
+    private boolean wsReconnectPending = false;
+    private int wsRetry = 0;
+    private int notifSeq = 100;
+    private ConnectivityManager.NetworkCallback netCb;
 
     // ------------------------------------------------------------------
     static void start(Context c) {
@@ -143,6 +165,9 @@ public class LocationService extends Service {
             lastMovingAt = System.currentTimeMillis();
             startLocation();
             handler.post(heartbeat);
+            http = new OkHttpClient.Builder().pingInterval(40, TimeUnit.SECONDS).retryOnConnectionFailure(true).build();
+            connectWs();
+            watchNetwork();
         }
         sendNow();
         return START_STICKY; // sistem kapatırsa yeniden başlat
@@ -178,6 +203,11 @@ public class LocationService extends Service {
         if (screenRx != null) {
             try { unregisterReceiver(screenRx); } catch (Exception ignored) {}
             screenRx = null;
+        }
+        closeWs();
+        if (netCb != null) {
+            try { ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCb); } catch (Exception ignored) {}
+            netCb = null;
         }
         if (!Prefs.isSharing(this) && Prefs.configured(this)) {
             // Paylaşım durduruldu: konumu gruptan sil
@@ -283,6 +313,7 @@ public class LocationService extends Service {
             String s = screenState();
             if (!s.equals(lastScreen)) { lastScreen = s; sendNow(); }
             else if (System.currentTimeMillis() - lastSentAt >= HEARTBEAT_MS) sendNow();
+            if (ws == null && !wsReconnectPending) connectWs();
             handler.postDelayed(this, 30_000);
         }
     };
@@ -367,7 +398,146 @@ public class LocationService extends Service {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Konum paylaşımı", NotificationManager.IMPORTANCE_LOW);
             ch.setDescription("Konum paylaşılırken gösterilir");
             ch.setShowBadge(false);
-            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            nm.createNotificationChannel(ch);
+
+            NotificationChannel alerts = new NotificationChannel(CH_ALERTS, "Uyarılar (bölge, şarj, hız)", NotificationManager.IMPORTANCE_DEFAULT);
+            alerts.enableVibration(true);
+            nm.createNotificationChannel(alerts);
+
+            NotificationChannel nudge = new NotificationChannel(CH_NUDGE, "Titreşimli bildirimler", NotificationManager.IMPORTANCE_HIGH);
+            nudge.enableVibration(true);
+            nudge.setVibrationPattern(new long[]{0, 300, 150, 300, 150, 300});
+            nm.createNotificationChannel(nudge);
+
+            NotificationChannel sos = new NotificationChannel(CH_SOS, "🆘 Acil durum", NotificationManager.IMPORTANCE_HIGH);
+            sos.enableVibration(true);
+            sos.setVibrationPattern(SOS_PATTERN);
+            sos.enableLights(true);
+            sos.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            nm.createNotificationChannel(sos);
+        }
+    }
+
+    private static final long[] SOS_PATTERN = {0, 800, 300, 800, 300, 800, 300, 800, 300, 800};
+
+    // ------------------------------------------------------------------ Bildirim bağlantısı
+    private void connectWs() {
+        if (ws != null || !Prefs.configured(this) || http == null) return;
+        wsReconnectPending = false;
+        String url = Prefs.server(this).replaceFirst("(?i)^http", "ws") + "/ws";
+        try {
+            ws = http.newWebSocket(new Request.Builder().url(url).build(), new WebSocketListener() {
+                @Override
+                public void onOpen(WebSocket socket, Response response) {
+                    wsRetry = 0;
+                    JSONObject j = baseJson();
+                    try { j.put("type", "join"); j.put("role", "service"); } catch (Exception ignored) {}
+                    socket.send(j.toString());
+                }
+
+                @Override
+                public void onMessage(WebSocket socket, String text) {
+                    try {
+                        JSONObject msg = new JSONObject(text);
+                        if ("notify".equals(msg.optString("type"))) {
+                            JSONObject ev = msg.getJSONObject("event");
+                            handler.post(() -> showEvent(ev));
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                @Override
+                public void onClosed(WebSocket socket, int code, String reason) { onWsDown(socket); }
+
+                @Override
+                public void onFailure(WebSocket socket, Throwable t, Response response) { onWsDown(socket); }
+            });
+        } catch (Exception e) {
+            ws = null;
+            scheduleWsReconnect();
+        }
+    }
+
+    private void onWsDown(WebSocket socket) {
+        handler.post(() -> {
+            if (ws == socket) ws = null;
+            if (running) scheduleWsReconnect();
+        });
+    }
+
+    private void scheduleWsReconnect() {
+        if (wsReconnectPending || !running) return;
+        wsReconnectPending = true;
+        long delay = Math.min(60_000L, 2_000L << Math.min(wsRetry++, 5));
+        handler.postDelayed(() -> { wsReconnectPending = false; if (running) connectWs(); }, delay);
+    }
+
+    private void closeWs() {
+        if (ws != null) { try { ws.close(1000, "dur"); } catch (Exception ignored) {} ws = null; }
+        if (http != null) { http.dispatcher().executorService().shutdown(); http = null; }
+    }
+
+    private void watchNetwork() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            netCb = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    // İnternet geri gelince hemen bağlan ve konumu gönder
+                    handler.post(() -> {
+                        wsRetry = 0;
+                        if (ws == null) { wsReconnectPending = false; connectWs(); }
+                        sendNow();
+                    });
+                }
+            };
+            cm.registerDefaultNetworkCallback(netCb);
+        } catch (Exception ignored) {}
+    }
+
+    /** Sunucudan gelen olayı telefon bildirimi olarak göster */
+    private void showEvent(JSONObject ev) {
+        String kind = ev.optString("kind");
+        String pref = "online".equals(kind) ? "offline" : kind;
+        if (!"sos".equals(kind) && !"nudge".equals(kind) && !Prefs.get(this).getBoolean("notif_" + pref, true)) return;
+
+        String channel = "sos".equals(kind) ? CH_SOS : "nudge".equals(kind) ? CH_NUDGE : CH_ALERTS;
+        String title = ev.optString("title"), body = ev.optString("body");
+        Intent open = new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("focus", ev.optString("about", ""));
+        int id = notifSeq++;
+        PendingIntent pi = PendingIntent.getActivity(this, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, channel)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true);
+        if ("sos".equals(kind)) {
+            b.setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setColor(0xFFDC2626).setVibrate(SOS_PATTERN);
+        } else if ("nudge".equals(kind)) {
+            b.setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_MESSAGE).setColor(0xFF7C3AED);
+        } else {
+            b.setPriority(NotificationCompat.PRIORITY_DEFAULT).setCategory(NotificationCompat.CATEGORY_STATUS);
+        }
+        try { androidx.core.app.NotificationManagerCompat.from(this).notify(id, b.build()); }
+        catch (SecurityException e) { Log.w(TAG, "Bildirim izni yok"); }
+
+        // Kanal titreşimi kapatılmış olsa bile SOS ve dürtmede titret
+        if ("sos".equals(kind) || "nudge".equals(kind)) {
+            try {
+                Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                long[] pattern = "sos".equals(kind) ? SOS_PATTERN : new long[]{0, 300, 150, 300, 150, 300};
+                if (v != null) v.vibrate(VibrationEffect.createWaveform(pattern, -1));
+            } catch (Exception ignored) {}
         }
     }
 

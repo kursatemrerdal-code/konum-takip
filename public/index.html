@@ -94,9 +94,50 @@
       <ul id="members"></ul>
     </aside>
 
+    <!-- Sağdaki harita düğmeleri -->
+    <div class="fabs">
+      <button id="sosFab" class="fab sos" title="Acil durum">🆘</button>
+      <button id="zonesFab" class="fab" title="Güvenli bölgeler">🏠</button>
+      <button id="eventsFab" class="fab" title="Son bildirimler">🔔<span id="evDot" class="dot-new hidden"></span></button>
+      <button id="layerFab" class="fab" title="Uydu görünümü">🛰️</button>
+    </div>
+
+    <!-- Rota gösterilirken üstte çıkan şerit -->
+    <div id="routeBar" class="routebar hidden"><span id="routeText"></span><button id="routeClose">✕</button></div>
+
+    <!-- Bölge ekleme modu: harita ortasındaki nişangâh + düzenleme kartı -->
+    <div id="zonePreview" class="zone-preview hidden"></div>
+    <div id="crosshair" class="crosshair hidden">＋</div>
+    <div id="zoneEditor" class="zone-editor hidden">
+      <b id="zeTitle">Yeni bölge</b>
+      <p class="muted small">Haritayı kaydırıp bölgenin merkezini <b>＋</b> işaretine getirin.</p>
+      <div class="icons" id="zeIcons"></div>
+      <input id="zeName" maxlength="24" placeholder="Bölge adı (örn. Ev, Okul, İş)" />
+      <label class="small">Yarıçap: <b id="zeRval">150</b> m
+        <input id="zeR" type="range" min="50" max="1500" step="10" value="150" />
+      </label>
+      <div class="row">
+        <button id="zeCancel" class="ghost grow">Vazgeç</button>
+        <button id="zeSave" class="primary grow nomargin">Kaydet</button>
+      </div>
+    </div>
+
+    <!-- Uygulama içi bildirim şeridi -->
+    <div id="banner" class="banner hidden"><b id="bannerTitle"></b><span id="bannerBody"></span></div>
+
+    <!-- Alt panel (bölgeler, SOS, varış süresi, ayarlar...) -->
+    <div id="sheetBg" class="sheet-bg hidden"></div>
+    <div id="sheet" class="sheet hidden">
+      <div class="sheet-head"><b id="sheetTitle"></b><button id="sheetClose" class="chip small">Kapat</button></div>
+      <div id="sheetBody"></div>
+    </div>
+
     <div id="menu" class="menu hidden">
       <button id="copyBtn">🔗 Davet bilgisini paylaş</button>
       <button id="followBtn">🎯 Beni takip et: açık</button>
+      <button id="zonesBtn">🏠 Güvenli bölgeler</button>
+      <button id="eventsBtn">🔔 Son bildirimler</button>
+      <button id="alertsBtn">⚙️ Uyarı ayarları</button>
       <button id="permBtn" class="hidden">⚙️ İzinler ve pil ayarları</button>
       <button id="leaveBtn" class="danger">🚪 Gruptan ayrıl</button>
     </div>
@@ -106,5 +147,6 @@
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="gpsfilter.js"></script>
   <script src="app.js"></script>
+  <script src="features.js"></script>
 </body>
 </html>

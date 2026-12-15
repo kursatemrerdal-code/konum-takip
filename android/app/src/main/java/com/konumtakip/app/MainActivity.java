@@ -36,11 +36,13 @@ public class MainActivity extends Activity {
     private static final int REQ_LOC = 1, REQ_BG = 2, REQ_NOTIF = 3;
 
     private WebView web;
+    private volatile String pendingFocus = null; // bildirimden açılınca gösterilecek kişi
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        pendingFocus = getIntent().getStringExtra("focus");
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0F172A"));
@@ -84,6 +86,16 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient()); // alert/confirm pencereleri için
         web.addJavascriptInterface(new Bridge(), "Native");
         web.loadUrl("https://" + HOST + "/assets/www/index.html");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String f = intent.getStringExtra("focus");
+        if (f != null && !f.isEmpty() && web != null) {
+            String safe = f.replaceAll("[^A-Za-z0-9-]", "");
+            web.post(() -> web.evaluateJavascript("window.focusMember && window.focusMember('" + safe + "')", null));
+        }
     }
 
     @Override
@@ -200,6 +212,26 @@ public class MainActivity extends Activity {
                     catch (Exception e2) { openAppSettings(); }
                 }
             });
+        }
+
+        @JavascriptInterface
+        public String consumeFocus() {
+            String f = pendingFocus;
+            pendingFocus = null;
+            return f == null ? "" : f;
+        }
+
+        @JavascriptInterface
+        public void setNotifPrefs(String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                Prefs.get(MainActivity.this).edit()
+                    .putBoolean("notif_zone", o.optBoolean("zone", true))
+                    .putBoolean("notif_battery", o.optBoolean("battery", true))
+                    .putBoolean("notif_offline", o.optBoolean("offline", true))
+                    .putBoolean("notif_speed", o.optBoolean("speed", true))
+                    .apply();
+            } catch (Exception ignored) {}
         }
 
         @JavascriptInterface

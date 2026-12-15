@@ -169,11 +169,8 @@ function startApp(share) {
 function initMap() {
   map = L.map('map', { zoomControl: false }).setView([39.0, 35.0], 6); // Türkiye
   if (!('ontouchstart' in window)) L.control.zoom({ position: 'topright' }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap',
-  }).addTo(map);
   map.on('dragstart', () => setFollow(false));
+  if (window.Features) Features.initMap(); // harita katmanı (normal / uydu), bölgeler
 }
 
 function connect() {
@@ -195,12 +192,15 @@ function connect() {
       for (const id of [...members.keys()]) if (!msg.members.find((m) => m.id === id)) removeMember(id);
       msg.members.forEach(upsert);
       if (lastFix) sendFix(lastFix, true);
+      if (window.Features) Features.onWelcome(msg);
     } else if (msg.type === 'member') {
       upsert(msg.member);
     } else if (msg.type === 'left') {
       removeMember(msg.id);
     } else if (msg.type === 'error') {
       alert(msg.message); leave();
+    } else if (window.Features) {
+      Features.onMessage(msg);
     }
   };
   ws.onclose = () => { if (store.get('group')) scheduleReconnect(); };
@@ -442,8 +442,9 @@ function popup(m) {
   const pt = phoneText(m, true); if (pt) parts.push(pt);
   if (l.acc != null) parts.push(`Hassasiyet: ±${l.acc} m`);
   if (l.battery != null) parts.push(`🔋 %${l.battery}${l.charging ? ' ⚡ şarjda' : ''}`);
+  const zl = window.Features ? Features.zoneLabel(m) : ''; if (zl) parts.splice(2, 0, zl);
   parts.push(`<a href="https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}" target="_blank" rel="noopener">🧭 Yol tarifi</a>`);
-  return parts.join('<br>');
+  return parts.join('<br>') + (window.Features ? Features.popupButtons(m) : '');
 }
 
 function renderList() {
@@ -456,7 +457,8 @@ function renderList() {
     if (!m.sharing || !m.loc) info = 'konum paylaşmıyor';
     else if (!m.online) info = '⚫ çevrimdışı · ' + ago(m.lastSeen);
     else {
-      info = [motionText(m), ago(m.loc.ts), m.loc.battery != null ? `🔋%${m.loc.battery}` : ''].filter(Boolean).join(' · ');
+      const zl = window.Features ? Features.zoneLabel(m) : '';
+      info = [zl, motionText(m), ago(m.loc.ts), m.loc.battery != null ? `🔋%${m.loc.battery}` : ''].filter(Boolean).join(' · ');
     }
     const phone = m.sharing && m.loc ? phoneText(m, false) : '';
     li.innerHTML = `<span class="dot" style="background:${m.color}"></span>
@@ -491,6 +493,15 @@ $('copyBtn').onclick = async () => {
 };
 $('followBtn').onclick = () => { setFollow(!follow); $('menu').classList.add('hidden'); };
 $('leaveBtn').onclick = () => { if (confirm('Gruptan ayrılmak istiyor musunuz? Konum paylaşımı da durur.')) leave(); };
+
+// Bildirime dokunulunca o kişiyi haritada göster
+window.focusMember = (id) => {
+  const m = members.get(id);
+  if (!m || !m.loc || !map) return;
+  setFollow(false);
+  map.setView([m.loc.lat, m.loc.lng], 17);
+  markers.get(id)?.marker.openPopup();
+};
 
 function setFollow(v) {
   follow = v;

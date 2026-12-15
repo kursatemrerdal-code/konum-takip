@@ -48,7 +48,7 @@ button { font: inherit; cursor: pointer; border: 0; }
 .pin.me { animation: pulse 2s infinite; }
 .pin.stale { filter: grayscale(0.8); opacity: 0.6; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); } 70% { box-shadow: 0 0 0 14px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-.leaflet-top.leaflet-right { top: 60px; }
+.leaflet-top.leaflet-right { top: 290px; }
 .leaflet-popup-content { font-size: 13px; line-height: 1.5; }
 
 /* İzin adımları (telefon uygulaması) */
@@ -68,3 +68,70 @@ button:disabled { opacity: 0.6; cursor: default; }
 .pinname b { color: #fde68a; font-weight: 600; }
 .tag { font-size: 11px; background: #7c3aed; color: #fff; padding: 1px 7px; border-radius: 99px; margin-left: 4px; white-space: nowrap; }
 .grow { flex: 1; min-width: 0; }
+
+/* Sağdaki harita düğmeleri */
+.fabs { position: fixed; z-index: 1000; right: 10px; top: calc(env(safe-area-inset-top) + 64px); display: flex; flex-direction: column; gap: 10px; }
+.fab { position: relative; width: 48px; height: 48px; border-radius: 50%; background: #1e293bee; font-size: 22px; box-shadow: 0 3px 10px #0007; }
+.fab.sos { background: #dc2626; }
+.fab.active { background: #2563eb; }
+.dot-new { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; border: 2px solid #1e293b; }
+body.editing .fabs, body.editing .panel, body.editing .topbar { display: none; }
+
+/* Rota şeridi */
+.routebar { position: fixed; z-index: 1001; left: 10px; right: 68px; top: calc(env(safe-area-inset-top) + 58px); background: #0f172af2; border-radius: 14px;
+  padding: 10px 12px; display: flex; align-items: center; gap: 8px; font-size: 14px; box-shadow: 0 4px 14px #0007; }
+.routebar span { flex: 1; }
+.routebar button { background: #334155; color: #fff; border-radius: 50%; width: 30px; height: 30px; }
+.rtip { font-size: 11px; font-weight: 600; }
+
+/* Bölge düzenleme */
+.crosshair { position: fixed; z-index: 1001; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 40px; color: #16a34a;
+  text-shadow: 0 0 4px #fff, 0 0 8px #fff; pointer-events: none; font-weight: 700; }
+.zone-editor { position: fixed; z-index: 1002; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px); background: #1e293b;
+  border-radius: 18px; padding: 14px; box-shadow: 0 10px 30px #0009; }
+@media (min-width: 700px) { .zone-editor { right: auto; width: 360px; } }
+.zone-editor input[type=range] { padding: 0; height: 30px; }
+.icons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.icons button { font-size: 22px; width: 42px; height: 42px; border-radius: 12px; background: #0f172a; border: 2px solid transparent; }
+.icons button.sel { border-color: #22c55e; background: #14532d; }
+.zonelabel { transform: translate(-50%, -50%); display: inline-block; white-space: nowrap; background: #14532de6; color: #fff; font-size: 12px;
+  font-weight: 600; padding: 3px 8px; border-radius: 99px; border: 1px solid #22c55e; }
+
+/* Uygulama içi bildirim */
+.banner { position: fixed; z-index: 1500; left: 10px; right: 10px; top: calc(env(safe-area-inset-top) + 10px); background: #1d4ed8; color: #fff;
+  border-radius: 14px; padding: 12px 14px; box-shadow: 0 8px 24px #0008; cursor: pointer; animation: drop .3s ease-out; }
+.banner b, .banner span { display: block; }
+.banner span { font-size: 13px; opacity: .9; margin-top: 2px; }
+.banner.sos { background: #dc2626; animation: drop .3s ease-out, flash 1s infinite; }
+.banner.nudge { background: #7c3aed; }
+@keyframes drop { from { transform: translateY(-120%); } to { transform: none; } }
+@keyframes flash { 50% { background: #991b1b; } }
+
+/* Alt panel */
+.sheet-bg { position: fixed; inset: 0; z-index: 1400; background: #0007; }
+.sheet { position: fixed; z-index: 1401; left: 0; right: 0; bottom: 0; max-height: 80%; overflow: auto; background: #1e293b; border-radius: 20px 20px 0 0;
+  padding: 14px 16px calc(env(safe-area-inset-bottom) + 16px); box-shadow: 0 -10px 30px #0008; }
+@media (min-width: 700px) { .sheet { left: 50%; width: 440px; transform: translateX(-50%); } }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; font-size: 17px; margin-bottom: 6px; }
+.list { list-style: none; margin: 8px 0; padding: 0; }
+.list li { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-top: 1px solid #334155; }
+.list li:first-child { border-top: 0; }
+.list small { display: block; color: #94a3b8; font-size: 12px; margin-top: 2px; }
+.zicon { font-size: 24px; }
+.chip.danger { background: #7f1d1d; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.small { font-size: 12px; }
+.left { text-align: left; }
+.nomargin { margin-top: 0; }
+.switch { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; color: #e2e8f0; }
+.switch input { width: 22px; height: 22px; margin: 0; }
+.sos-hold { position: relative; overflow: hidden; width: 100%; margin-top: 14px; padding: 22px 10px; border-radius: 16px; background: #7f1d1d; color: #fff;
+  font-size: 16px; user-select: none; -webkit-user-select: none; touch-action: none; }
+.sos-hold b { position: relative; }
+#sosFill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #dc2626; }
+
+/* Harita baloncuğundaki düğmeler */
+.popbtns { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.popbtns button { padding: 8px 10px; border-radius: 10px; background: #e2e8f0; color: #0f172a; font-size: 13px; font-weight: 600; text-align: left; }
+.zone-preview { position: fixed; z-index: 999; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%;
+  border: 2px solid #22c55e; background: #22c55e26; pointer-events: none; }
