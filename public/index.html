@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Konum Takip</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Giriş ekranı -->
+  <section id="join" class="screen">
+    <div class="card">
+      <div class="logo">📍</div>
+      <h1>Konum Takip</h1>
+      <p class="muted">Aileniz ve arkadaşlarınızla canlı konum paylaşın. Aynı grup koduna katılan herkes birbirini haritada görür.</p>
+
+      <label id="serverWrap" class="hidden">Sunucu adresi
+        <input id="server" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://konum-takip.onrender.com" />
+      </label>
+      <label>Adınız
+        <input id="name" maxlength="24" placeholder="Örn. Kürşat" autocomplete="name" />
+      </label>
+      <label>Grup kodu
+        <div class="row">
+          <input id="group" maxlength="32" placeholder="Örn. AILE-7K2Q" autocapitalize="characters" />
+          <button type="button" id="genCode" class="ghost" title="Yeni kod üret">🎲</button>
+        </div>
+      </label>
+      <label>Renginiz
+        <input id="color" type="color" value="#3b82f6" />
+      </label>
+
+      <button id="joinBtn" class="primary">Gruba katıl</button>
+      <p id="joinError" class="error hidden"></p>
+      <p class="hint">🔒 Grup kodu bir şifre gibidir; sadece güvendiğiniz kişilerle paylaşın.</p>
+    </div>
+  </section>
+
+  <!-- İzin ekranı (web) -->
+  <section id="perm" class="screen hidden">
+    <div class="card">
+      <div class="logo">🛰️</div>
+      <h2>Konum izni gerekli</h2>
+      <p class="muted">Konumunuzu grubunuzla paylaşabilmek için konum izni vermeniz gerekiyor. Paylaşımı istediğiniz an durdurabilirsiniz.</p>
+      <button id="allowBtn" class="primary">Konum iznini ver</button>
+      <button id="skipBtn" class="ghost wide">Şimdilik sadece izle</button>
+      <p id="permError" class="error hidden"></p>
+    </div>
+  </section>
+
+  <!-- İzin ekranı (telefon uygulaması) -->
+  <section id="nperm" class="screen hidden">
+    <div class="card">
+      <div class="logo">🛰️</div>
+      <h2>İzinler</h2>
+      <p class="muted">Uygulamanın 7/24 çalışıp konumunuzu grubunuzla paylaşabilmesi için şu izinler gerekiyor. Paylaşımı istediğiniz an durdurabilirsiniz.</p>
+      <ol class="steps">
+        <li id="stLoc"><div><b>1. Konum izni</b><small>"Uygulamayı kullanırken" + <b>Hassas konum</b> açık</small></div><button data-act="loc">İzin ver</button></li>
+        <li id="stBg"><div><b>2. Arka planda konum</b><small>Açılan ekranda <b>"Her zaman izin ver"</b>i seçin</small></div><button data-act="bg">Aç</button></li>
+        <li id="stNotif"><div><b>3. Bildirim izni</b><small>"Konum paylaşılıyor" bildirimi için</small></div><button data-act="notif">İzin ver</button></li>
+        <li id="stBat"><div><b>4. Pil kısıtlaması</b><small>Telefon uygulamayı kapatmasın diye <b>"İzin ver"</b> deyin</small></div><button data-act="bat">Kaldır</button></li>
+      </ol>
+      <button id="npermGo" class="primary">Devam et ve paylaşmaya başla</button>
+      <button id="npermSkip" class="ghost wide">Şimdilik sadece izle</button>
+      <p class="hint">Xiaomi / Samsung / Huawei gibi telefonlarda ayrıca: Ayarlar → Uygulamalar → Konum Takip → Pil → <b>Kısıtlama yok</b> ve <b>Otomatik başlat</b> açık.</p>
+    </div>
+  </section>
+
+  <!-- Harita -->
+  <section id="app" class="hidden">
+    <div id="map"></div>
+
+    <header class="topbar">
+      <div>
+        <strong id="groupLabel"></strong>
+        <span id="status" class="badge">bağlanıyor…</span>
+        <span id="accBadge" class="badge hidden"></span>
+      </div>
+      <div class="row">
+        <button id="shareBtn" class="chip"></button>
+        <button id="menuBtn" class="chip">☰</button>
+      </div>
+    </header>
+
+    <aside id="panel" class="panel">
+      <div class="panel-head">
+        <span>Üyeler</span>
+        <button id="fitBtn" class="chip small">Hepsini göster</button>
+      </div>
+      <ul id="members"></ul>
+    </aside>
+
+    <div id="menu" class="menu hidden">
+      <button id="copyBtn">🔗 Davet bilgisini paylaş</button>
+      <button id="followBtn">🎯 Beni takip et: açık</button>
+      <button id="permBtn" class="hidden">⚙️ İzinler ve pil ayarları</button>
+      <button id="leaveBtn" class="danger">🚪 Gruptan ayrıl</button>
+    </div>
+    <div id="toast" class="toast hidden"></div>
+  </section>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="gpsfilter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

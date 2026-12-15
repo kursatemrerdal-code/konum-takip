@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.konumtakip.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.konumtakip.app'
+        minSdk 26          // Android 8.0 ve üstü
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            // Güncellemelerin aynı imzayla yüklenebilmesi için sabit anahtar
+            storeFile file('konum.keystore')
+            storePassword 'konumtakip'
+            keyAlias 'konum'
+            keyPassword 'konumtakip'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}

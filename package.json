@@ -1,0 +1,17 @@
+{
+  "name": "konum-takip",
+  "version": "1.0.0",
+  "description": "Aile ve arkadaşlar için canlı konum paylaşım uygulaması",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "leaflet": "^1.9.4",
+    "ws": "^8.23.2"
+  }
+}
