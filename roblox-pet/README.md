@@ -17,3 +17,6 @@
 4. Dereceye göre boyut: `pet:ScaleTo(0.6)` küçük, `pet:ScaleTo(1.6)` büyük.
 
 Kemikler: `WingL/R1-3`, `FeatherL/R1-6`, `Halo`, `CoreL/R/Chest`, `Tail1-6`, `Head`, `EarL/R` ve bacaklar.
+
+## Medusa
+İkinci pet `medusa/` klasöründe: [medusa/OKU_BENI.md](medusa/OKU_BENI.md). Kaynak: `kaynak/build_medusa.py`, `kaynak/finalize_medusa.py`, `kaynak/ortak.py`.
